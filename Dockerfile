@@ -18,8 +18,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY server ./server
 COPY public ./public
-COPY config ./config
-COPY tools ./tools
 
 # Каталог для SQLite создаётся заранее и принадлежит непривилегированному пользователю.
 RUN mkdir -p /data && chown -R node:node /data
