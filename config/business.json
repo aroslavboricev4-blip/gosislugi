@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "title": "Заявка на регистрацию бизнеса",
+  "description": "Регистрация бизнеса в проекте. Нужны одобренные паспорт и медкарта — их номера видны в разделе «Заявки».",
+  "submitLabel": "Отправить заявку",
+  "successTitle": "Заявка на бизнес отправлена",
+  "successText": "Данные получены. Решение придёт в Telegram после проверки.",
+  "maxPending": 1,
+  "fields": [
+    {
+      "id": "fullName",
+      "type": "text",
+      "label": "Ваш ФИО",
+      "placeholder": "Иванов Иван Иванович",
+      "help": "Как в паспорте персонажа.",
+      "required": true,
+      "minLength": 5,
+      "maxLength": 120
+    },
+    {
+      "id": "passportId",
+      "type": "passport",
+      "label": "Айди паспорта",
+      "help": "Номер вида «Паспорт №1».",
+      "required": true,
+      "min": 1,
+      "max": 999999
+    },
+    {
+      "id": "medcardId",
+      "type": "medcard",
+      "label": "Айди медкарты",
+      "help": "Номер вида «Медкарта №1».",
+      "required": true,
+      "min": 1,
+      "max": 999999
+    },
+    {
+      "id": "activity",
+      "type": "textarea",
+      "label": "Что будет делать ваш бизнес",
+      "placeholder": "Например: кофейня на 20 мест, продажа кофе и выпечки.",
+      "help": "Чем занимается бизнес, что продаёт или какие услуги оказывает.",
+      "required": true,
+      "minLength": 10,
+      "maxLength": 1500
+    },
+    {
+      "id": "growth",
+      "type": "select",
+      "label": "Готовы ли вы развивать свой бизнес?",
+      "required": true,
+      "options": ["Да", "Скорее да", "Пока не готов", "Затрудняюсь ответить"]
+    },
+    {
+      "id": "legality",
+      "type": "select",
+      "label": "Является ли ваш бизнес нелегальным?",
+      "help": "Честный ответ — это часть регистрации.",
+      "required": true,
+      "options": ["Нет, бизнес легальный", "Да, нелегальный", "Есть скрытая часть"]
+    },
+    {
+      "id": "location",
+      "type": "map",
+      "label": "Где находится ваш бизнес",
+      "help": "Нажмите на карту, чтобы поставить точку. Масштаб — колесо, щипок или кнопки + и −.",
+      "image": "/assets/rp-map.png",
+      "required": true
+    },
+    {
+      "id": "hasRole",
+      "type": "select",
+      "label": "Есть ли у вас роль?",
+      "required": true,
+      "options": ["Да", "Нет"]
+    },
+    {
+      "id": "responsibility",
+      "type": "select",
+      "label": "Будете ли вы нести ответственность за свой бизнес?",
+      "required": true,
+      "options": ["Да, полную", "Да, частично", "Нет"]
+    },
+    {
+      "id": "goal",
+      "type": "textarea",
+      "label": "Какая цель вашего бизнеса?",
+      "placeholder": "Например: создать место для встреч персонажей и заработать репутацию.",
+      "required": true,
+      "minLength": 5,
+      "maxLength": 800
+    },
+    {
+      "id": "rpNick",
+      "type": "text",
+      "label": "Ваш ник в РП",
+      "placeholder": "Например, Dmitry Volkov",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 60
+    }
+  ]
+}

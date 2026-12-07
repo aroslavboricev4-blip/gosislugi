@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "title": "Анкета на лицензию на авто",
+  "description": "Выдача водительских прав. Понадобятся одобренные паспорт и медкарта — их номера видны в разделе «Заявки».",
+  "submitLabel": "Отправить на проверку",
+  "successTitle": "Заявка на права отправлена",
+  "successText": "Данные получены. Лицензия появится после проверки администрацией.",
+  "maxPending": 1,
+  "fields": [
+    {
+      "id": "fullName",
+      "type": "text",
+      "label": "Ваш ФИО",
+      "placeholder": "Иванов Иван Иванович",
+      "help": "Как в паспорте персонажа.",
+      "required": true,
+      "minLength": 5,
+      "maxLength": 120
+    },
+    {
+      "id": "age",
+      "type": "number",
+      "label": "Ваш возраст",
+      "placeholder": "18",
+      "required": true,
+      "min": 14,
+      "max": 120
+    },
+    {
+      "id": "passportId",
+      "type": "passport",
+      "label": "Айди вашего паспорта",
+      "help": "Номер вида «Паспорт №1».",
+      "required": true,
+      "min": 1,
+      "max": 999999
+    },
+    {
+      "id": "medcardId",
+      "type": "medcard",
+      "label": "Айди вашей медкарты",
+      "help": "Номер вида «Медкарта №1».",
+      "required": true,
+      "min": 1,
+      "max": 999999
+    },
+    {
+      "id": "mentalState",
+      "type": "select",
+      "label": "Ваше психическое состояние",
+      "help": "Честный ответ — это часть медосмотра.",
+      "required": true,
+      "options": [
+        "Устойчивое",
+        "Бывают перепады настроения",
+        "Наблюдаюсь у врача",
+        "Затрудняюсь ответить"
+      ]
+    },
+    {
+      "id": "vision",
+      "type": "select",
+      "label": "Ваше зрение",
+      "help": "Если носите очки или линзы — выберите этот вариант.",
+      "required": true,
+      "options": [
+        "Отличное",
+        "Хорошее",
+        "Ношу очки или линзы",
+        "Плохое",
+        "Затрудняюсь ответить"
+      ]
+    },
+    {
+      "id": "categories",
+      "type": "multiselect",
+      "label": "Какие категории прав нужны",
+      "help": "Можно выбрать несколько.",
+      "required": true,
+      "minSelected": 1,
+      "options": [
+        { "value": "A", "label": "A — мотоциклы" },
+        { "value": "B", "label": "B — легковые" },
+        { "value": "C", "label": "C — грузовые" },
+        { "value": "D", "label": "D — автобусы" },
+        { "value": "BE", "label": "BE — с прицепом" },
+        { "value": "CE", "label": "CE — грузовые с прицепом" },
+        { "value": "DE", "label": "DE — автобусы с прицепом" },
+        { "value": "M", "label": "M — мопеды" },
+        { "value": "Tm", "label": "Tm — трамвай" },
+        { "value": "Tb", "label": "Tb — троллейбус" }
+      ]
+    }
+  ]
+}

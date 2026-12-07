@@ -1,0 +1,10 @@
+# Пример конфигурации Caddy для HTTPS-прокси перед контейнером app.
+# Замените домен на свой и переименуйте файл в deploy/Caddyfile,
+# затем раскомментируйте сервис caddy в docker-compose.yml.
+#
+# Telegram требует HTTPS с валидным сертификатом — Caddy получает его сам.
+
+ankety.example.com {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

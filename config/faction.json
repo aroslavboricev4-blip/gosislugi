@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "title": "Анкета на регистрацию фракций",
+  "description": "Подача заявки на регистрацию фракции в проекте. Требуются одобренные паспорт и медкарта лидера.",
+  "submitLabel": "Отправить анкету на фракцию",
+  "successTitle": "Анкета на фракцию отправлена",
+  "successText": "Данные получены. Администрация рассмотрит заявку и пришлёт ответ в Telegram.",
+  "maxPending": 1,
+  "fields": [
+    {
+      "id": "factionName",
+      "type": "text",
+      "label": "1. Название вашей фракции?",
+      "placeholder": "Например: Los Santos Police Department, Cartel или Минздрав",
+      "help": "Официальное название организации в ролевом проекте.",
+      "required": true,
+      "minLength": 3,
+      "maxLength": 100
+    },
+    {
+      "id": "passportId",
+      "type": "passport",
+      "label": "2. Айди паспорта?",
+      "help": "Номер вашего одобренного паспорта (вид: Паспорт №1).",
+      "required": true,
+      "min": 1,
+      "max": 999999
+    },
+    {
+      "id": "medcardId",
+      "type": "medcard",
+      "label": "3. Айди мед карты?",
+      "help": "Номер вашей одобренной медкарты (вид: Медкарта №1).",
+      "required": true,
+      "min": 1,
+      "max": 999999
+    },
+    {
+      "id": "fullName",
+      "type": "text",
+      "label": "4. ФИО лидера?",
+      "placeholder": "Иванов Иван Иванович",
+      "help": "ФИО лидера, как указано в паспорте персонажа.",
+      "required": true,
+      "minLength": 5,
+      "maxLength": 120
+    },
+    {
+      "id": "sphere",
+      "type": "textarea",
+      "label": "5. Направления сферы деятельности вашей фракции?",
+      "placeholder": "Опишите сферу деятельности: охрана порядка, медицина, торговля, криминал и т.д.",
+      "required": true,
+      "minLength": 10,
+      "maxLength": 1200
+    },
+    {
+      "id": "description",
+      "type": "textarea",
+      "label": "6. Краткое описание вашей фракции?",
+      "placeholder": "История создания, цели, концепция и роль в проекте.",
+      "required": true,
+      "minLength": 10,
+      "maxLength": 1500
+    },
+    {
+      "id": "roster",
+      "type": "textarea",
+      "label": "7. Стартовый состав вашей фракции?",
+      "placeholder": "Укажите начальный состав: ники участников и их должности.",
+      "required": true,
+      "minLength": 5,
+      "maxLength": 1200
+    },
+    {
+      "id": "location",
+      "type": "text",
+      "label": "8. Где будет располагаться ваша фракция?",
+      "placeholder": "Район, здание, база или адрес штаба организации.",
+      "required": true,
+      "minLength": 3,
+      "maxLength": 200
+    },
+    {
+      "id": "orgType",
+      "type": "select",
+      "label": "9. Ваша организация: криминальная / государственная / нейтральная?",
+      "required": true,
+      "options": ["Криминальная", "Государственная", "Нейтральная"]
+    },
+    {
+      "id": "oocNameAge",
+      "type": "text",
+      "label": "ООС: 1. Ваше реальное имя и возраст?",
+      "placeholder": "Например: Алексей, 17 лет",
+      "required": true,
+      "minLength": 3,
+      "maxLength": 60
+    },
+    {
+      "id": "oocTimezone",
+      "type": "text",
+      "label": "ООС: 2. Ваш часовой пояс?",
+      "placeholder": "Например: МСК (UTC+3)",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 60
+    },
+    {
+      "id": "oocRobloxNick",
+      "type": "text",
+      "label": "ООС: 3. Ник в рб?",
+      "placeholder": "Ваш никнейм в Roblox",
+      "required": true,
+      "minLength": 2,
+      "maxLength": 60
+    },
+    {
+      "id": "oocGrowth",
+      "type": "select",
+      "label": "ООС: 4. Будете ли вы развивать фракцию?",
+      "required": true,
+      "options": ["Да, активно", "Да", "По возможности"]
+    },
+    {
+      "id": "oocLeaderExperience",
+      "type": "textarea",
+      "label": "ООС: 5. Имеется ли опыт на лидерках?",
+      "placeholder": "Опишите ваш опыт руководства на RP-проектах или в организациях.",
+      "required": true,
+      "minLength": 3,
+      "maxLength": 1000
+    },
+    {
+      "id": "oocHasRole",
+      "type": "select",
+      "label": "ООС: 6. Есть ли у вас роль?",
+      "required": true,
+      "options": ["Да", "Нет"]
+    },
+    {
+      "id": "oocRulesAgree",
+      "type": "select",
+      "label": "ООС: 7. Согласны ли вы в случае нарушения правил на удаление вашей фракции?",
+      "required": true,
+      "options": ["Да, согласен", "Нет"]
+    }
+  ]
+}

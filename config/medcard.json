@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "title": "Анкета на медкарту",
+  "description": "Медкарта привязывается к вашему паспорту. Номер паспорта появляется в разделе «Заявки» после его одобрения.",
+  "submitLabel": "Отправить на проверку",
+  "successTitle": "Анкета на медкарту отправлена",
+  "successText": "Данные получены. Медкарта появится после проверки администрацией.",
+  "maxPending": 1,
+  "fields": [
+    {
+      "id": "fullName",
+      "type": "text",
+      "label": "ФИО",
+      "placeholder": "Иванов Иван Иванович",
+      "help": "Как в паспорте персонажа.",
+      "required": true,
+      "minLength": 5,
+      "maxLength": 120
+    },
+    {
+      "id": "passportId",
+      "type": "passport",
+      "label": "Айди паспорта",
+      "help": "Номер вида «Паспорт №1» — выдаётся после одобрения анкеты на паспорт.",
+      "required": true,
+      "min": 1,
+      "max": 999999
+    },
+    {
+      "id": "age",
+      "type": "number",
+      "label": "Возраст",
+      "placeholder": "18",
+      "required": true,
+      "min": 0,
+      "max": 120
+    },
+    {
+      "id": "height",
+      "type": "number",
+      "label": "Рост, см",
+      "placeholder": "175",
+      "required": true,
+      "min": 30,
+      "max": 250
+    },
+    {
+      "id": "weight",
+      "type": "number",
+      "label": "Вес, кг",
+      "placeholder": "70",
+      "required": true,
+      "min": 2,
+      "max": 300
+    },
+    {
+      "id": "conditions",
+      "type": "textarea",
+      "label": "Заболевания и отклонения",
+      "placeholder": "Если нет — напишите «Нет»",
+      "help": "Хронические болезни, аллергии, ограничения по здоровью.",
+      "required": false,
+      "maxLength": 1000
+    }
+  ]
+}
