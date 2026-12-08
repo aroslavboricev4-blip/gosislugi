@@ -199,7 +199,7 @@ async function syncChatCommands(userId, isAdmin) {
   const commands = isAdmin ? [...PUBLIC_COMMANDS, ...ADMIN_COMMANDS] : PUBLIC_COMMANDS;
   await bot.api
     .setMyCommands(commands, { scope: { type: 'chat', chat_id: userId } })
-    .catch((error) => console.warn[`bot] Не удалось обновить команды ${userId}: ${error.message}`));
+.catch((error) => console.warn[`bot] Не удалось обновить команды ${userId}: ${error.message}`));
 }
 
 const api = express.Router();
