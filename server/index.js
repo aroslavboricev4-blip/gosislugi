@@ -186,7 +186,7 @@ async function adminEntries() {
     });
   }
 
-  return ...entries.values()].sort(
+  return [...entries.values()].sort(
     (left, right) => Number(right.root) - Number(left.root) || left.id - right.id,
   );
 }
@@ -196,7 +196,7 @@ async function adminEntries() {
 // видеть) /admin, /admins, /addadmin, /deladmin без перезапуска сервера.
 async function syncChatCommands(userId, isAdmin) {
   if (!bot) return;
-  const commands = isAdmin ? ...PUBLIC_COMMANDS, ...ADMIN_COMMANDS] : PUBLIC_COMMANDS;
+  const commands = isAdmin ? [...PUBLIC_COMMANDS, ...ADMIN_COMMANDS] : PUBLIC_COMMANDS;
   await bot.api
     .setMyCommands(commands, { scope: { type: 'chat', chat_id: userId } })
     .catch((error) => console.warn[`bot] Не удалось обновить команды ${userId}: ${error.message}`));
@@ -210,9 +210,9 @@ api.get('/bootstrap', async (req, res) => {
   const byKind = (kind) => applications.filter((item) => item.kind === kind);
   const countPending = (kind) => byKind(kind).filter((item) => item.status === 'pending').length;
 
-  const latestPassport = byKind('passport')0] || null;
-  const latestMedcard = byKind('medcard')0] || null;
-  const latestDriver = byKind('driver')0] || null;
+  const latestPassport = byKind('passport')[0] || null;
+  const latestMedcard = byKind('medcard')[0] || null;
+  const latestDriver = byKind('driver')[0] || null;
   const pending = {
     passport: countPending('passport'),
     medcard: countPending('medcard'),
@@ -286,7 +286,7 @@ api.get('/applications/:id', async (req, res) => {
       faction: 'фракцию',
       phone: 'номер телефона',
     };
-    const label = labelskind] || 'анкету';
+    const label = labels[kind] || 'анкету';
     return res.status(409).json({
       error:
         form.maxPending === 1
@@ -301,8 +301,8 @@ api.get('/applications/:id', async (req, res) => {
   const passportsCache = new Map();
   const medcardsCache = new Map();
 
-  for (const field of form.fields || ]) {
-    const val = rawAnswersfield.id];
+  for (const field of form.fields || []) {
+    const val = rawAnswers[field.id];
     if (!val) continue;
     if (field.type === 'photo') {
       uploadsCache.set(String(val), await getUpload(String(val)));
@@ -420,14 +420,14 @@ api.delete('/admin/applications/:id', requireAdmin, async (req, res) => {
   if (!application) {
     return res.status(404).json({ error: 'Заявка не найдена.', code: 'NOT_FOUND' });
   }
-const checks = ];
+const checks = [];
   if (application.passportNumber) {
     checks.push(
       'linked_passport',
       application.passportNumber,
       `паспорту №${application.passportNumber}`,
       'PASSPORT_IN_USE',
-    ]);
+    []);
   }
   if (application.medcardNumber) {
     checks.push(
@@ -435,7 +435,7 @@ const checks = ];
       application.medcardNumber,
       `медкарте №${application.medcardNumber}`,
       'MEDCARD_IN_USE',
-    ]);
+    []);
   }
 
   for (const column, value, label, code] of checks) {
@@ -450,7 +450,7 @@ const checks = ];
     });
   }
 
-  const photos = (application.answers || ]).filter(
+  const photos = (application.answers || []).filter(
     (answer) => answer.type === 'photo' && answer.value,
   );
 
@@ -545,7 +545,7 @@ app.use('/api', api);
 app.use(
   express.static(PUBLIC_DIR, {
     index: 'index.html',
-    extensions: 'html'],
+    extensions: ['html'],
     setHeaders(res, filePath) {
       if (/\.(html|css|js)$/i.test(filePath)) {
         res.setHeader("Cache-Control", "no-cache");
@@ -589,7 +589,7 @@ const server = app.listen(env.port, async () => {
     try {
       await bot.api.setWebhook(`${env.publicUrl}/telegram/webhook`, {
         secret_token: webhookSecret,
-        allowed_updates: 'message'],
+        allowed_updates: ['message'],
         drop_pending_updates: false,
       });
       console.log("bot] Webhook установлен.");
@@ -605,7 +605,7 @@ const server = app.listen(env.port, async () => {
     }
     bot
       .start({
-        allowed_updates: "message"],
+        allowed_updates: ["message"],
         onStart: (info) => console.log[`bot] Polling запущен (@${info.username})`),
       })
       .catch((error) => console.error[`bot] Polling остановлен: ${error.message}`));
