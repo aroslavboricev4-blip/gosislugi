@@ -125,7 +125,7 @@ app.use('/api', (req, res, next) => {
   const startedAt = Date.now();
   res.on('finish', () => {
     console.log(
-      [api] ${req.method} ${req.originalUrl} → ${res.statusCode} (${Date.now() - startedAt} мс),
+      '[api] ${req.method} ${req.originalUrl} → ${res.statusCode} (${Date.now() - startedAt} мс),
     );
   });
   next();
