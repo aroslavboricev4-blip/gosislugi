@@ -137,7 +137,7 @@ const SUBMISSION_WINDOW_MS = 10 * 60 * 1000;
 
 function canSubmit(userId) {
   const now = Date.now();
-  const attempts = (submissionWindow.get(userId) || ]).filter(
+  const attempts = (submissionWindow.get(userId) || []).filter(
     (timestamp) => now - timestamp < SUBMISSION_WINDOW_MS,
   );
   if (attempts.length >= SUBMISSION_LIMIT) {
