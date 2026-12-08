@@ -553,6 +553,7 @@ app.use(
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       } else {
         res.setHeader("Cache-Control", "public, max-age=3600");
+      }
     },
   }),
 );
