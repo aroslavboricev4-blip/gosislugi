@@ -442,10 +442,10 @@ const checks = [];
     const linked = await listLinkedApplications(column, value);
     if (linked.length === 0) continue;
     const items = linked
-      .map((item) => ${KIND_TITLES[item.kind] || 'Заявка'} №${item.id})
+      .map((item) => `${KIND_TITLES[item.kind] || 'Заявка'} №${item.id}`)
       .join(', ');
     return res.status(409).json({
-      error: К ${label} привязано: ${items}. Сначала удалите эти заявки.,
+      error: `К ${label} привязано: ${items}. Сначала удалите эти заявки.`,
       code,
     });
   }
@@ -512,7 +512,7 @@ api.post('/admin/applications/:id/review', requireAdmin, async (req, res) => {
 
   if (bot) {
     void notifyApplicantAboutReview(bot, application).catch((error) => {
-      console.warn([bot] Ошибка уведомления игрока: ${error.message});
+      console.warn(`[bot] Ошибка уведомления игрока: ${error.message}`);
     });
   }
 
@@ -548,12 +548,11 @@ app.use(
     extensions: ['html'],
     setHeaders(res, filePath) {
       if (/\.(html|css|js)$/i.test(filePath)) {
-        res.setHeader('Cache-Control', 'no-cache');
-      } else if (filePath.includes(${path.sep}assets${path.sep})) {
-        res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        res.setHeader("Cache-Control", "no-cache");
+      } else if (filePath.includes(path.sep + "assets" + path.sep)) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       } else {
-        res.setHeader('Cache-Control', 'public, max-age=3600');
-      }
+        res.setHeader("Cache-Control", "public, max-age=3600");
     },
   }),
 );
@@ -575,9 +574,9 @@ app.use((error, req, res, next) => {
 });
 
 const server = app.listen(env.port, async () => {
-  console.log([server] Приложение запущено: http://localhost:${env.port});
-  if (env.publicUrl) console.log([server] Публичный адрес: ${env.publicUrl});
-  console.log([server] База данных: ${databaseFile});
+  console.log(`[server] Приложение запущено: http://localhost:${env.port}`);
+  if (env.publicUrl) console.log(`[server] Публичный адрес: ${env.publicUrl}`);
+  console.log(`[server] База данных: ${databaseFile}`);
   if (env.devMode) {
     console.warn('[server] DEV_MODE включён — вход без Telegram доступен всем. Только для локальной проверки.');
   }
@@ -587,7 +586,7 @@ const server = app.listen(env.port, async () => {
 
   if (useWebhook) {
     try {
-      await bot.api.setWebhook(${env.publicUrl}/telegram/webhook, {
+      await bot.api.setWebhook(`${env.publicUrl}/telegram/webhook`, {
         secret_token: webhookSecret,
         allowed_updates: ['message'],
         drop_pending_updates: false,
