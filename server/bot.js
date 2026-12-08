@@ -47,13 +47,14 @@ export const ADMIN_COMMANDS = [
   { command: 'deladmin', description: 'Снять права администратора' },
 ];
 
-function isAdminId(id) {
-  return env.adminIds.has(id) || isDbAdmin(id);
+async function isAdminId(id) {
+  return env.adminIds.has(id) || (await isDbAdmin(id));
 }
 
 // Корневые админы из ADMIN_IDS плюс добавленные через приложение.
-function adminRecipients() {
-  return [...new Set([...env.adminIds, ...getDbAdminIds()])];
+async function adminRecipients() {
+  const dbIds = await getDbAdminIds();
+  return [...new Set([...env.adminIds, ...dbIds])];
 }
 
 function resolveAdminTarget(ctx) {
@@ -67,7 +68,7 @@ function resolveAdminTarget(ctx) {
 function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return `${dateFormatter.format(date)} МСК`;
+  return ${dateFormatter.format(date)} МСК;
 }
 
 function escapeHtml(value) {
@@ -82,23 +83,23 @@ function documentTitle(application) {
   const kind = application.kind || 'passport';
   if (kind === 'passport') {
     return application.passportNumber
-      ? `Паспорт №${application.passportNumber}`
-      : `Анкета №${application.id}`;
+      ? Паспорт №${application.passportNumber}
+      : Анкета №${application.id};
   }
   if (kind === 'medcard') {
     return application.medcardNumber
-      ? `Медкарта №${application.medcardNumber}`
-      : `Медкарта · заявка №${application.id}`;
+      ? Медкарта №${application.medcardNumber}
+      : Медкарта · заявка №${application.id};
   }
-  if (kind === 'driver') return `Права · заявка №${application.id}`;
-  if (kind === 'business') return `Бизнес · заявка №${application.id}`;
-  if (kind === 'faction') return `Фракция · заявка №${application.id}`;
-  if (kind === 'phone') return `Номер · заявка №${application.id}`;
-  return `Заявка №${application.id}`;
+  if (kind === 'driver') return Права · заявка №${application.id};
+  if (kind === 'business') return Бизнес · заявка №${application.id};
+  if (kind === 'faction') return Фракция · заявка №${application.id};
+  if (kind === 'phone') return Номер · заявка №${application.id};
+  return Заявка №${application.id};
 }
 
 function displayName(user) {
-  const name = [user.firstName || user.first_name, user.lastName || user.last_name]
+  const name = [user.firstName  user.first_name, user.lastName  user.last_name]
     .filter(Boolean)
     .join(' ')
     .trim();
@@ -107,12 +108,12 @@ function displayName(user) {
 
 function userMention(user) {
   const name = escapeHtml(displayName(user));
-  if (user.username) return `<a href="https://t.me/${escapeHtml(user.username)}">${name}</a>`;
-  return `<a href="tg://user?id=${Number(user.id)}">${name}</a>`;
+  if (user.username) return <a href="https://t.me{escapeHtml(user.username)}">${name}</a>;
+  return <a href="tg://user?id=${Number(user.id)}">${name}</a>;
 }
 
 function appUrl(suffix = '') {
-  return `${env.publicUrl}/${suffix}`;
+  return ${env.publicUrl}/${suffix};
 }
 
 function webAppButton(label, suffix = '') {
@@ -121,7 +122,7 @@ function webAppButton(label, suffix = '') {
 }
 
 function statusLine(application) {
-  return `${STATUS_ICONS[application.status] || ''} ${STATUS_LABELS[application.status] || application.status}`;
+  return ${STATUS_ICONS[application.status] || ''} ${STATUS_LABELS[application.status] || application.status};
 }
 
 function fullNameFrom(application) {
@@ -150,9 +151,9 @@ export function createBot() {
     const name = escapeHtml(ctx.from.first_name || 'друг');
     const keyboard = webAppButton('Открыть Госуслуги');
     const lines = [
-      `<b>${escapeHtml(appConfig.name)} · ${escapeHtml(appConfig.projectName)}</b>`,
+      <b>${escapeHtml(appConfig.name)} · ${escapeHtml(appConfig.projectName)}</b>,
       '',
-      `Здравствуйте, ${name}!`,
+      Здравствуйте, ${name}!,
       escapeHtml(appConfig.description || 'Подайте анкету участника и следите за её статусом.'),
       '',
     ];
@@ -173,7 +174,7 @@ export function createBot() {
   });
 
   bot.command('status', async (ctx) => {
-    const applications = getUserApplications(ctx.from.id, 1);
+    const applications = await getUserApplications(ctx.from.id, 1);
     const latest = applications[0];
 
     if (!latest) {
@@ -186,25 +187,25 @@ export function createBot() {
     const docLabel = documentTitle(latest);
 
     const lines = [
-      `<b>${docLabel}</b>`,
-      `Статус: ${statusLine(latest)}`,
-      `Отправлена: ${formatDate(latest.createdAt)}`,
+      <b>${docLabel}</b>,
+      Статус: ${statusLine(latest)},
+      Отправлена: ${formatDate(latest.createdAt)},
     ];
-    if (latest.reviewedAt) lines.push(`Проверена: ${formatDate(latest.reviewedAt)}`);
-    if (latest.adminComment) lines.push('', `<b>Комментарий:</b> ${escapeHtml(latest.adminComment)}`);
+    if (latest.reviewedAt) lines.push(Проверена: ${formatDate(latest.reviewedAt)});
+    if (latest.adminComment) lines.push('', <b>Комментарий:</b> ${escapeHtml(latest.adminComment)});
 
     await ctx.reply(lines.join('\n'), {
       parse_mode: 'HTML',
-      reply_markup: webAppButton('Открыть заявку', `?tab=applications&app=${latest.id}`),
+      reply_markup: webAppButton('Открыть заявку', ?tab=applications&app=${latest.id}),
     });
   });
 
   bot.command('rules', async (ctx) => {
     const rules = appConfig.rules;
-    const lines = [`<b>${escapeHtml(rules.title)}</b>`];
+    const lines = [<b>${escapeHtml(rules.title)}</b>];
     if (rules.intro) lines.push('', escapeHtml(rules.intro));
     for (const section of rules.sections) {
-      lines.push('', `<b>${escapeHtml(section.title)}</b>`, escapeHtml(section.text));
+      lines.push('', <b>${escapeHtml(section.title)}</b>, escapeHtml(section.text));
     }
     lines.push('', 'Полная версия всегда доступна в приложении.');
 
@@ -232,19 +233,19 @@ export function createBot() {
   });
 
   bot.command('admin', async (ctx) => {
-    if (!isAdminId(ctx.from.id)) {
+    if (!(await isAdminId(ctx.from.id))) {
       await ctx.reply('Эта команда доступна только администрации проекта.');
       return;
     }
-    const stats = getStats();
+    const stats = await getStats();
     await ctx.reply(
       [
         '<b>Админ-панель</b>',
         '',
-        `На рассмотрении: <b>${stats.pending}</b>`,
-        `Одобрено: ${stats.approved}`,
-        `Отклонено: ${stats.rejected}`,
-        `Всего анкет: ${stats.total}`,
+        На рассмотрении: <b>${stats.pending}</b>,
+        Одобрено: ${stats.approved},
+        Отклонено: ${stats.rejected},
+        Всего анкет: ${stats.total},
       ].join('\n'),
       {
         parse_mode: 'HTML',
@@ -254,21 +255,20 @@ export function createBot() {
   });
 
   bot.command('admins', async (ctx) => {
-    if (!isAdminId(ctx.from.id)) {
+    if (!(await isAdminId(ctx.from.id))) {
       await ctx.reply('Эта команда доступна только администрации проекта.');
       return;
-    }
-
-    const lines = ['<b>Администраторы</b>', ''];
+    }const lines = ['<b>Администраторы</b>', ''];
     for (const id of env.adminIds) {
-      lines.push(`• <code>${id}</code> — корневой`);
+      lines.push(• <code>${id}</code> — корневой);
     }
-    for (const admin of listDbAdmins()) {
+    const dbAdmins = await listDbAdmins();
+    for (const admin of dbAdmins) {
       if (env.adminIds.has(admin.id)) continue;
       const name =
         [admin.firstName, admin.lastName].filter(Boolean).join(' ') ||
-        (admin.username ? `@${admin.username}` : 'без имени');
-      lines.push(`• <code>${admin.id}</code> — ${escapeHtml(name)}`);
+        (admin.username ? @${admin.username} : 'без имени');
+      lines.push(• <code>${admin.id}</code> — ${escapeHtml(name)});
     }
     lines.push('', 'Выдать права: <code>/addadmin 123456789</code> или ответом на сообщение человека.');
 
@@ -280,7 +280,7 @@ export function createBot() {
   });
 
   bot.command('addadmin', async (ctx) => {
-    if (!isAdminId(ctx.from.id)) {
+    if (!(await isAdminId(ctx.from.id))) {
       await ctx.reply('Эта команда доступна только администрации проекта.');
       return;
     }
@@ -293,13 +293,13 @@ export function createBot() {
       );
       return;
     }
-    if (isAdminId(target)) {
+    if (await isAdminId(target)) {
       await ctx.reply('Этот пользователь уже администратор.');
       return;
     }
 
-    addDbAdmin(target, ctx.from.id);
-    await ctx.reply(`Готово: <code>${target}</code> теперь администратор.`, {
+    await addDbAdmin(target, ctx.from.id);
+    await ctx.reply(Готово: <code>${target}</code> теперь администратор., {
       parse_mode: 'HTML',
     });
 
@@ -315,10 +315,8 @@ export function createBot() {
       .catch(() => {
         /* человек ещё не открывал бота — не критично */
       });
-  });
-
-  bot.command('deladmin', async (ctx) => {
-    if (!isAdminId(ctx.from.id)) {
+  });bot.command('deladmin', async (ctx) => {
+    if (!(await isAdminId(ctx.from.id))) {
       await ctx.reply('Эта команда доступна только администрации проекта.');
       return;
     }
@@ -338,12 +336,12 @@ export function createBot() {
       await ctx.reply('Нельзя снять права с самого себя.');
       return;
     }
-    if (!removeDbAdmin(target)) {
+    if (!(await removeDbAdmin(target))) {
       await ctx.reply('Такого администратора нет.');
       return;
     }
 
-    await ctx.reply(`Права администратора сняты: <code>${target}</code>.`, { parse_mode: 'HTML' });
+    await ctx.reply(Права администратора сняты: <code>${target}</code>., { parse_mode: 'HTML' });
   });
 
   return bot;
@@ -353,10 +351,11 @@ export async function setupBot(bot) {
   const publicCommands = PUBLIC_COMMANDS;
 
   await bot.api.setMyCommands(publicCommands).catch((error) => {
-    console.warn(`[bot] Не удалось задать команды: ${error.message}`);
+    console.warn([bot] Не удалось задать команды: ${error.message});
   });
 
-  for (const adminId of adminRecipients()) {
+  const recipients = await adminRecipients();
+  for (const adminId of recipients) {
     if (adminId === DEV_USERS.admin.id) continue;
     await bot.api
       .setMyCommands([...publicCommands, ...ADMIN_COMMANDS], {
@@ -374,14 +373,14 @@ export async function setupBot(bot) {
           web_app: { url: appUrl() },
         },
       })
-      .catch((error) => console.warn(`[bot] Не удалось обновить кнопку меню: ${error.message}`));
+      .catch((error) => console.warn([bot] Не удалось обновить кнопку меню: ${error.message}));
   }
 
   // grammY ждёт первым аргументом строку, а не объект: иначе Telegram
   // сохраняет в описание сырой JSON вида {"description":"..."}.
   await bot.api
     .setMyShortDescription(
-      `${appConfig.name} — ${appConfig.projectName}: анкеты участников и статус рассмотрения.`.slice(
+      ${appConfig.name} — ${appConfig.projectName}: анкеты участников и статус рассмотрения..slice(
         0,
         120,
       ),
@@ -390,7 +389,7 @@ export async function setupBot(bot) {
 
   await bot.api
     .setMyDescription(
-      `${appConfig.description}\n\nПодайте анкету, следите за статусом и получайте ответы администрации прямо в Telegram.`.slice(
+      ${appConfig.description}\n\nПодайте анкету, следите за статусом и получайте ответы администрации прямо в Telegram..slice(
         0,
         512,
       ),
@@ -399,7 +398,7 @@ export async function setupBot(bot) {
 }
 
 export async function notifyAdminsAboutApplication(bot, application, user) {
-  const recipients = adminRecipients();
+  const recipients = await adminRecipients();
   if (!bot || recipients.length === 0) return;
 
   const fullName = fullNameFrom(application);
@@ -411,17 +410,17 @@ export async function notifyAdminsAboutApplication(bot, application, user) {
     faction: 'фракцию',
     phone: 'номер телефона',
   };
-  const kindLabel = `Новая анкета на ${targets[application.kind] || 'документ'}`;
+  const kindLabel = Новая анкета на ${targets[application.kind] || 'документ'};
   const lines = [
-    `<b>${kindLabel} №${application.id}</b>`,
+    <b>${kindLabel} №${application.id}</b>,
     '',
-    `Игрок: ${userMention(user)}`,
-    fullName ? `ФИО: <b>${escapeHtml(fullName)}</b>` : null,
+    Игрок: ${userMention(user)},
+    fullName ? ФИО: <b>${escapeHtml(fullName)}</b> : null,
     hasPhoto(application) ? 'Фото: приложено' : null,
-    `Отправлена: ${formatDate(application.createdAt)}`,
+    Отправлена: ${formatDate(application.createdAt)},
   ].filter(Boolean);
 
-  const keyboard = webAppButton('Рассмотреть', `?tab=admin&app=${application.id}`);
+  const keyboard = webAppButton('Рассмотреть', ?tab=admin&app=${application.id});
   await Promise.allSettled(
     recipients.map((adminId) =>
       bot.api
@@ -431,7 +430,7 @@ export async function notifyAdminsAboutApplication(bot, application, user) {
           reply_markup: keyboard,
         })
         .catch((error) => {
-          console.warn(`[bot] Не удалось уведомить админа ${adminId}: ${error.message}`);
+          console.warn([bot] Не удалось уведомить админа ${adminId}: ${error.message});
         }),
     ),
   );
@@ -477,24 +476,24 @@ export async function notifyApplicantAboutReview(bot, application) {
 
   const lines = [title, ''];
   if (approved && kind === 'passport' && application.passportNumber) {
-    lines.push(`<b>Паспорт №${application.passportNumber}</b>`);
+    lines.push(<b>Паспорт №${application.passportNumber}</b>);
   }
   if (approved && kind === 'medcard' && application.medcardNumber) {
-    lines.push(`<b>Медкарта №${application.medcardNumber}</b>`);
+    lines.push(<b>Медкарта №${application.medcardNumber}</b>);
   }
   lines.push(
-    `Заявка №${application.id}`,
+    Заявка №${application.id},
     application.adminComment
-      ? `Комментарий администрации: ${escapeHtml(application.adminComment)}`
+      ? Комментарий администрации: ${escapeHtml(application.adminComment)}
       : escapeHtml(defaultText),
   );
 
   await bot.api
     .sendMessage(application.userId, lines.join('\n'), {
       parse_mode: 'HTML',
-      reply_markup: webAppButton('Открыть заявку', `?tab=applications&app=${application.id}`),
+      reply_markup: webAppButton('Открыть заявку', ?tab=applications&app=${application.id}),
     })
     .catch((error) => {
-      console.warn(`[bot] Не удалось уведомить игрока ${application.userId}: ${error.message}`);
+      console.warn([bot] Не удалось уведомить игрока ${application.userId}: ${error.message});
     });
 }
