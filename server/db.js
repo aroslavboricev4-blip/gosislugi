@@ -1,99 +1,33 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { env } from './config.js';
+import pg from 'pg';
 
-fs.mkdirSync(env.dataDir, { recursive: true });
-const dbPath = path.join(env.dataDir, 'gosuslugi.db');
+const { Pool } = pg;
 
-export const db = new DatabaseSync(dbPath);
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
-  PRAGMA busy_timeout = 5000;
+if (!process.env.DATABASE_URL) {
+  throw new Error('Не задана переменная окружения DATABASE_URL для подключения к PostgreSQL.');
+}
 
-  CREATE TABLE IF NOT EXISTS users (
-    telegram_id   INTEGER PRIMARY KEY,
-    username      TEXT,
-    first_name    TEXT NOT NULL,
-    last_name     TEXT,
-    language_code TEXT,
-    created_at    TEXT NOT NULL,
-    last_seen_at  TEXT NOT NULL
-  );
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+});
 
-  CREATE TABLE IF NOT EXISTS applications (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id         INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
-    kind            TEXT NOT NULL DEFAULT 'passport',
-    status          TEXT NOT NULL DEFAULT 'pending'
-                    CHECK (status IN ('pending', 'approved', 'rejected')),
-    passport_number INTEGER,
-    medcard_number  INTEGER,
-    linked_passport INTEGER,
-    linked_medcard  INTEGER,
-    form_version    INTEGER NOT NULL,
-    answers         TEXT NOT NULL,
-    admin_comment   TEXT,
-    reviewed_by     INTEGER,
-    created_at      TEXT NOT NULL,
-    reviewed_at     TEXT,
-    updated_at      TEXT NOT NULL
-  );
+const nowIso = () => new Date().toISOString();
 
-  CREATE INDEX IF NOT EXISTS idx_applications_status
-    ON applications (status, created_at DESC);
-  CREATE INDEX IF NOT EXISTS idx_applications_user
-    ON applications (user_id, created_at DESC);
+async function initDatabase() {
+  await pool.query(
+    CREATE TABLE IF NOT EXISTS users (
+      telegram_id   BIGINT PRIMARY KEY,
+      username      TEXT,
+      first_name    TEXT NOT NULL,
+      last_name     TEXT,
+      language_code TEXT,
+      created_at    TEXT NOT NULL,
+      last_seen_at  TEXT NOT NULL
+    );
 
-  CREATE TABLE IF NOT EXISTS uploads (
-    id         TEXT PRIMARY KEY,
-    user_id    INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
-    mime       TEXT NOT NULL,
-    bytes      INTEGER NOT NULL,
-    created_at TEXT NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_uploads_user
-    ON uploads (user_id, created_at DESC);
-
-  CREATE TABLE IF NOT EXISTS admins (
-    telegram_id INTEGER PRIMARY KEY,
-    added_by    INTEGER,
-    created_at  TEXT NOT NULL
-  );
-`);
-
-// --- Миграции ------------------------------------------------------------
-const applicationColumns = () =>
-  db.prepare('PRAGMA table_info(applications)').all().map((column) => column.name);
-
-let columns = applicationColumns();
-const addColumn = (name, definition) => {
-  if (columns.includes(name)) return;
-  db.exec(`ALTER TABLE applications ADD COLUMN ${name} ${definition}`);
-  columns = applicationColumns();
-};
-
-addColumn('kind', "TEXT NOT NULL DEFAULT 'passport'");
-addColumn('passport_number', 'INTEGER');
-addColumn('medcard_number', 'INTEGER');
-addColumn('linked_passport', 'INTEGER');
-addColumn('linked_medcard', 'INTEGER');
-
-// Старое ограничение CHECK (kind IN ('passport','medcard')) не даёт добавлять
-// новые виды анкет — пересобираем таблицу без него.
-const applicationsSql =
-  db
-    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'applications'")
-    .get()?.sql || '';
-
-if (applicationsSql.includes("kind IN ('passport', 'medcard')")) {
-  db.exec(`
-    BEGIN;
-    CREATE TABLE applications_rebuild (
-      id              INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id         INTEGER NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+    CREATE TABLE IF NOT EXISTS applications (
+      id              SERIAL PRIMARY KEY,
+      user_id         BIGINT NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
       kind            TEXT NOT NULL DEFAULT 'passport',
       status          TEXT NOT NULL DEFAULT 'pending'
                       CHECK (status IN ('pending', 'approved', 'rejected')),
@@ -104,86 +38,39 @@ if (applicationsSql.includes("kind IN ('passport', 'medcard')")) {
       form_version    INTEGER NOT NULL,
       answers         TEXT NOT NULL,
       admin_comment   TEXT,
-      reviewed_by     INTEGER,
+      reviewed_by     BIGINT,
       created_at      TEXT NOT NULL,
       reviewed_at     TEXT,
       updated_at      TEXT NOT NULL
     );
-    INSERT INTO applications_rebuild (
-      id, user_id, kind, status, passport_number, medcard_number,
-      linked_passport, linked_medcard, form_version, answers,
-      admin_comment, reviewed_by, created_at, reviewed_at, updated_at
-    )
-    SELECT
-      id, user_id, kind, status, passport_number, medcard_number,
-      linked_passport, linked_medcard, form_version, answers,
-      admin_comment, reviewed_by, created_at, reviewed_at, updated_at
-    FROM applications;
-    DROP TABLE applications;
-    ALTER TABLE applications_rebuild RENAME TO applications;
-    COMMIT;
-  `);
-}
 
-// Индексы создаются после миграций: пересборка таблицы их удаляет.
-db.exec(`
-  CREATE INDEX IF NOT EXISTS idx_applications_status ON applications (status, created_at DESC);
-  CREATE INDEX IF NOT EXISTS idx_applications_user ON applications (user_id, created_at DESC);
-  CREATE INDEX IF NOT EXISTS idx_applications_kind ON applications (kind, status, created_at DESC);
-`);
+    CREATE INDEX IF NOT EXISTS idx_applications_status
+      ON applications (status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_applications_user
+      ON applications (user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_applications_kind
+      ON applications (kind, status, created_at DESC);
 
-// Заявки, созданные до миграции, восстанавливают связи из ответов.
-function parseStoredAnswers(raw) {
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+    CREATE TABLE IF NOT EXISTS uploads (
+      id         TEXT PRIMARY KEY,
+      user_id    BIGINT NOT NULL REFERENCES users(telegram_id) ON DELETE CASCADE,
+      mime       TEXT NOT NULL,
+      bytes      INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
 
-const staleLinks = db
-  .prepare('SELECT id, answers FROM applications WHERE linked_passport IS NULL OR linked_medcard IS NULL')
-  .all();
-if (staleLinks.length > 0) {
-  const updateLinks = db.prepare(
-    'UPDATE applications SET linked_passport = COALESCE(linked_passport, ?), linked_medcard = COALESCE(linked_medcard, ?) WHERE id = ?',
+    CREATE INDEX IF NOT EXISTS idx_uploads_user
+      ON uploads (user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS admins (
+      telegram_id BIGINT PRIMARY KEY,
+      added_by    BIGINT,
+      created_at  TEXT NOT NULL
+    );
   );
-  for (const row of staleLinks) {
-    const answers = parseStoredAnswers(row.answers);
-    const passport = answers.find((item) => item && item.type === 'passport' && item.value);
-    const medcard = answers.find((item) => item && item.type === 'medcard' && item.value);
-    const linkedPassport = passport ? Number(passport.value) || null : null;
-    const linkedMedcard = medcard ? Number(medcard.value) || null : null;
-    if (linkedPassport || linkedMedcard) updateLinks.run(linkedPassport, linkedMedcard, row.id);
-  }
 }
 
-// Ранее одобренные документы получают номера по порядку проверки.
-function assignMissingNumbers(kind, column) {
-  const rows = db
-    .prepare(`
-      SELECT id FROM applications
-      WHERE kind = ? AND status = 'approved' AND ${column} IS NULL
-      ORDER BY reviewed_at ASC, id ASC
-    `)
-    .all(kind);
-  if (rows.length === 0) return;
-
-  let nextNumber = Number(
-    db.prepare(`SELECT COALESCE(MAX(${column}), 0) AS value FROM applications`).get().value,
-  );
-  const assign = db.prepare(`UPDATE applications SET ${column} = ? WHERE id = ?`);
-  for (const row of rows) {
-    nextNumber += 1;
-    assign.run(nextNumber, row.id);
-  }
-}
-
-assignMissingNumbers('passport', 'passport_number');
-assignMissingNumbers('medcard', 'medcard_number');
-
-const nowIso = () => new Date().toISOString();
+await initDatabase();
 
 function mapUser(row) {
   if (!row) return null;
@@ -225,44 +112,51 @@ function mapApplication(row) {
   };
 }
 
-export function touchUser(tgUser) {
+export async function touchUser(tgUser) {
   const timestamp = nowIso();
-  db.prepare(`
+  await pool.query(
+    
     INSERT INTO users (telegram_id, username, first_name, last_name, language_code, created_at, last_seen_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
     ON CONFLICT (telegram_id) DO UPDATE SET
-      username = excluded.username,
-      first_name = excluded.first_name,
-      last_name = excluded.last_name,
-      language_code = excluded.language_code,
-      last_seen_at = excluded.last_seen_at
-  `).run(
-    tgUser.id,
-    tgUser.username || null,
-    tgUser.first_name || 'Игрок',
-    tgUser.last_name || null,
-    tgUser.language_code || null,
-    timestamp,
-    timestamp,
+      username = EXCLUDED.username,
+      first_name = EXCLUDED.first_name,
+      last_name = EXCLUDED.last_name,
+      language_code = EXCLUDED.language_code,
+      last_seen_at = EXCLUDED.last_seen_at
+  ,
+    [
+      tgUser.id,
+      tgUser.username || null,
+      tgUser.first_name || 'Игрок',
+      tgUser.last_name || null,
+      tgUser.language_code || null,
+      timestamp,
+      timestamp,
+    ],
   );
   return getUser(tgUser.id);
 }
 
-export function getUser(userId) {
-  const row = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(userId);
-  return mapUser(row);
+export async function getUser(userId) {
+  const { rows } = await pool.query('SELECT * FROM users WHERE telegram_id = $1', [userId]);
+  return mapUser(rows[0]);
 }
 
-export function createUpload({ id, userId, mime, bytes }) {
-  db.prepare(`
+export async function createUpload({ id, userId, mime, bytes }) {
+  await pool.query(
+    
     INSERT INTO uploads (id, user_id, mime, bytes, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(id, userId, mime, bytes, nowIso());
+    VALUES ($1, $2, $3, $4, $5)
+  ,
+    [id, userId, mime, bytes, nowIso()],
+  );
   return { id, userId, mime, bytes };
 }
 
-export function getUpload(id) {
-  const row = db.prepare('SELECT * FROM uploads WHERE id = ?').get(String(id));
+export async function getUpload(id) {
+  const { rows } = await pool.query('SELECT * FROM uploads WHERE id = $1', [String(id)]);
+  const row = rows[0];
   if (!row) return null;
   return {
     id: row.id,
@@ -273,35 +167,37 @@ export function getUpload(id) {
   };
 }
 
-export function isDbAdmin(telegramId) {
-  const row = db.prepare('SELECT 1 AS found FROM admins WHERE telegram_id = ?').get(telegramId);
-  return Boolean(row);
+export async function isDbAdmin(telegramId) {
+  const { rows } = await pool.query('SELECT 1 AS found FROM admins WHERE telegram_id = $1', [
+    telegramId,
+  ]);
+  return rows.length > 0;
 }
 
-export function addDbAdmin(telegramId, addedBy = null) {
-  const result = db
-    .prepare(`
+export async function addDbAdmin(telegramId, addedBy = null) {
+  const result = await pool.query(
+    
       INSERT INTO admins (telegram_id, added_by, created_at)
-      VALUES (?, ?, ?)
+      VALUES ($1, $2, $3)
       ON CONFLICT (telegram_id) DO NOTHING
-    `)
-    .run(telegramId, addedBy, nowIso());
-  return result.changes > 0;
+    ,
+    [telegramId, addedBy, nowIso()],
+  );
+  return result.rowCount > 0;
 }
 
-export function removeDbAdmin(telegramId) {
-  return db.prepare('DELETE FROM admins WHERE telegram_id = ?').run(telegramId).changes > 0;
+export async function removeDbAdmin(telegramId) {
+  const result = await pool.query('DELETE FROM admins WHERE telegram_id = $1', [telegramId]);
+  return result.rowCount > 0;
 }
 
-export function listDbAdmins() {
-  const rows = db
-    .prepare(`
-      SELECT a.telegram_id, a.added_by, a.created_at, u.username, u.first_name, u.last_name
-      FROM admins a
-      LEFT JOIN users u ON u.telegram_id = a.telegram_id
-      ORDER BY a.created_at ASC, a.telegram_id ASC
-    `)
-    .all();
+export async function listDbAdmins() {
+  const { rows } = await pool.query(
+    SELECT a.telegram_id, a.added_by, a.created_at, u.username, u.first_name, u.last_name
+    FROM admins a
+    LEFT JOIN users u ON u.telegram_id = a.telegram_id
+    ORDER BY a.created_at ASC, a.telegram_id ASC
+  );
   return rows.map((row) => ({
     id: Number(row.telegram_id),
     addedBy: row.added_by ? Number(row.added_by) : null,
@@ -312,14 +208,12 @@ export function listDbAdmins() {
   }));
 }
 
-export function getDbAdminIds() {
-  return db
-    .prepare('SELECT telegram_id FROM admins ORDER BY telegram_id')
-    .all()
-    .map((row) => Number(row.telegram_id));
+export async function getDbAdminIds() {
+  const { rows } = await pool.query('SELECT telegram_id FROM admins ORDER BY telegram_id');
+  return rows.map((row) => Number(row.telegram_id));
 }
 
-export function createApplication(
+export async function createApplication(
   userId,
   kind,
   formVersion,
@@ -327,196 +221,193 @@ export function createApplication(
   { linkedPassport = null, linkedMedcard = null } = {},
 ) {
   const timestamp = nowIso();
-  const result = db.prepare(`
+  const { rows } = await pool.query(
+    
     INSERT INTO applications (
       user_id, kind, status, form_version, answers,
       linked_passport, linked_medcard, created_at, updated_at
     )
-    VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?)
-  `).run(
-    userId,
-    kind,
-    formVersion,
-    JSON.stringify(answers),
-    linkedPassport,
-    linkedMedcard,
-    timestamp,
-    timestamp,
+    VALUES ($1, $2, 'pending', $3, $4, $5, $6, $7, $8)
+    RETURNING *
+  ,
+    [
+      userId,
+      kind,
+      formVersion,
+      JSON.stringify(answers),
+      linkedPassport,
+      linkedMedcard,
+      timestamp,
+      timestamp,
+    ],
   );
-  return getApplication(Number(result.lastInsertRowid));
+  return mapApplication(rows[0]);
 }
 
-export function deleteApplication(id) {
-  return db.prepare('DELETE FROM applications WHERE id = ?').run(id).changes > 0;
+export async function deleteApplication(id) {
+  const result = await pool.query('DELETE FROM applications WHERE id = $1', [id]);
+  return result.rowCount > 0;
 }
 
-export function deleteUploadRow(id) {
-  db.prepare('DELETE FROM uploads WHERE id = ?').run(String(id));
+export async function deleteUploadRow(id) {
+  await pool.query('DELETE FROM uploads WHERE id = $1', [String(id)]);
 }
 
-export function countApplicationsUsingUpload(uploadId) {
-  const row = db
-    .prepare('SELECT COUNT(*) AS count FROM applications WHERE answers LIKE ?')
-    .get(`%${uploadId}%`);
-  return Number(row.count);
+export async function countApplicationsUsingUpload(uploadId) {
+  const { rows } = await pool.query(
+    'SELECT COUNT(*) AS count FROM applications WHERE answers LIKE $1',
+    [%${uploadId}%],
+  );
+  return Number(rows[0].count);
 }
 
-export function listLinkedMedcards(passportNumber, { activeOnly = true } = {}) {
-  const rows = activeOnly
-    ? db
-        .prepare(`
+export async function listLinkedMedcards(passportNumber, { activeOnly = true } = {}) {
+  const { rows } = activeOnly
+    ? await pool.query(
+        
           SELECT id, status FROM applications
-          WHERE kind = 'medcard' AND linked_passport = ? AND status IN ('pending', 'approved')
+          WHERE kind = 'medcard' AND linked_passport = $1 AND status IN ('pending', 'approved')
           ORDER BY id ASC
-        `)
-        .all(passportNumber)
-    : db
-        .prepare(`
+        ,
+        [passportNumber],
+      )
+    : await pool.query(
+        
           SELECT id, status FROM applications
-          WHERE kind = 'medcard' AND linked_passport = ?
+          WHERE kind = 'medcard' AND linked_passport = $1
           ORDER BY id ASC
-        `)
-        .all(passportNumber);
+        ,
+        [passportNumber],
+      );
   return rows.map((row) => ({ id: Number(row.id), status: row.status }));
-}
-
-// Активные заявки, ссылающиеся на паспорт или медкарту (для запрета удаления).
-export function listLinkedApplications(column, value) {
+}export async function listLinkedApplications(column, value) {
   const allowed = new Set(['linked_passport', 'linked_medcard']);
   if (!allowed.has(column)) throw new Error('Недопустимая связь заявки.');
 
-  return db
-    .prepare(`
+  const { rows } = await pool.query(
+    
       SELECT id, kind, status FROM applications
-      WHERE ${column} = ? AND status IN ('pending', 'approved')
+      WHERE ${column} = $1 AND status IN ('pending', 'approved')
       ORDER BY id ASC
-    `)
-    .all(value)
-    .map((row) => ({ id: Number(row.id), kind: row.kind, status: row.status }));
+    ,
+    [value],
+  );
+  return rows.map((row) => ({ id: Number(row.id), kind: row.kind, status: row.status }));
 }
 
-export function getApprovedMedcard(userId, medcardNumber) {
-  const row = db
-    .prepare(`
+export async function getApprovedMedcard(userId, medcardNumber) {
+  const { rows } = await pool.query(
+    
       SELECT id, medcard_number FROM applications
-      WHERE user_id = ? AND kind = 'medcard' AND status = 'approved' AND medcard_number = ?
-    `)
-    .get(userId, medcardNumber);
+      WHERE user_id = $1 AND kind = 'medcard' AND status = 'approved' AND medcard_number = $2
+    ,
+    [userId, medcardNumber],
+  );
+  const row = rows[0];
   if (!row) return null;
   return { id: Number(row.id), medcardNumber: Number(row.medcard_number) };
 }
 
-export function listApprovedMedcards(userId) {
-  return db
-    .prepare(`
+export async function listApprovedMedcards(userId) {
+  const { rows } = await pool.query(
+    
       SELECT id, medcard_number, created_at FROM applications
-      WHERE user_id = ? AND kind = 'medcard' AND status = 'approved' AND medcard_number IS NOT NULL
+      WHERE user_id = $1 AND kind = 'medcard' AND status = 'approved' AND medcard_number IS NOT NULL
       ORDER BY medcard_number ASC
-    `)
-    .all(userId)
-    .map((row) => ({
-      id: Number(row.id),
-      medcardNumber: Number(row.medcard_number),
-      createdAt: row.created_at,
-    }));
+    ,
+    [userId],
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    medcardNumber: Number(row.medcard_number),
+    createdAt: row.created_at,
+  }));
 }
 
-export function getApplication(id) {
-  const row = db.prepare('SELECT * FROM applications WHERE id = ?').get(id);
-  return mapApplication(row);
+export async function getApplication(id) {
+  const { rows } = await pool.query('SELECT * FROM applications WHERE id = $1', [id]);
+  return mapApplication(rows[0]);
 }
 
-export function getApplicationForUser(userId, id) {
-  const row = db
-    .prepare('SELECT * FROM applications WHERE id = ? AND user_id = ?')
-    .get(id, userId);
-  return mapApplication(row);
+export async function getApplicationForUser(userId, id) {
+  const { rows } = await pool.query(
+    'SELECT * FROM applications WHERE id = $1 AND user_id = $2',
+    [id, userId],
+  );
+  return mapApplication(rows[0]);
 }
 
-export function getUserApplications(userId, limit = 50, kind = null) {
-  const rows = kind
-    ? db
-        .prepare(
-          'SELECT * FROM applications WHERE user_id = ? AND kind = ? ORDER BY created_at DESC, id DESC LIMIT ?',
-        )
-        .all(userId, kind, limit)
-    : db
-        .prepare(
-          'SELECT * FROM applications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?',
-        )
-        .all(userId, limit);
-  return rows.map(mapApplication);
+export async function getUserApplications(userId, limit = 50, kind = null) {
+  const { rows } = kind
+    ? await pool.query('SELECT * FROM applications WHERE user_id = $1 AND kind = $2 ORDER BY created_at DESC, id DESC LIMIT $3',
+[userId, kind, limit],
+)
+: await pool.query(
+'SELECT * FROM applications WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2',
+[userId, limit],
+);
+return rows.map(mapApplication);
 }
-
-export function getLatestApplication(userId, kind = null) {
-  const row = kind
-    ? db
-        .prepare(
-          'SELECT * FROM applications WHERE user_id = ? AND kind = ? ORDER BY created_at DESC, id DESC LIMIT 1',
-        )
-        .get(userId, kind)
-    : db
-        .prepare('SELECT * FROM applications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1')
-        .get(userId);
-  return mapApplication(row);
+export async function getLatestApplication(userId, kind = null) {
+const { rows } = kind
+? await pool.query(
+'SELECT * FROM applications WHERE user_id = $1 AND kind = $2 ORDER BY created_at DESC, id DESC LIMIT 1',
+[userId, kind],
+)
+: await pool.query(
+'SELECT * FROM applications WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1',
+[userId],
+);
+return mapApplication(rows[0]);
 }
-
-export function countPendingApplications(userId, kind = null) {
-  const row = kind
-    ? db
-        .prepare(
-          "SELECT COUNT(*) AS count FROM applications WHERE user_id = ? AND kind = ? AND status = 'pending'",
-        )
-        .get(userId, kind)
-    : db
-        .prepare("SELECT COUNT(*) AS count FROM applications WHERE user_id = ? AND status = 'pending'")
-        .get(userId);
-  return Number(row.count);
+export async function countPendingApplications(userId, kind = null) {
+const { rows } = kind
+? await pool.query(
+"SELECT COUNT() AS count FROM applications WHERE user_id = $1 AND kind = $2 AND status = 'pending'",
+[userId, kind],
+)
+: await pool.query(
+"SELECT COUNT() AS count FROM applications WHERE user_id = $1 AND status = 'pending'",
+[userId],
+);
+return Number(rows[0].count);
 }
-
-export function getApprovedPassport(userId, passportNumber) {
-  const row = db
-    .prepare(`
-      SELECT id, passport_number FROM applications
-      WHERE user_id = ? AND kind = 'passport' AND status = 'approved' AND passport_number = ?
-    `)
-    .get(userId, passportNumber);
-  if (!row) return null;
-  return { id: Number(row.id), passportNumber: Number(row.passport_number) };
+export async function getApprovedPassport(userId, passportNumber) {
+const { rows } = await pool.query(
+SELECT id, passport_number FROM applications WHERE user_id = $1 AND kind = 'passport' AND status = 'approved' AND passport_number = $2,
+[userId, passportNumber],
+);
+const row = rows[0];
+if (!row) return null;
+return { id: Number(row.id), passportNumber: Number(row.passport_number) };
 }
-
-export function listApprovedPassports(userId) {
-  return db
-    .prepare(`
-      SELECT id, passport_number, created_at FROM applications
-      WHERE user_id = ? AND kind = 'passport' AND status = 'approved' AND passport_number IS NOT NULL
-      ORDER BY passport_number ASC
-    `)
-    .all(userId)
-    .map((row) => ({
-      id: Number(row.id),
-      passportNumber: Number(row.passport_number),
-      createdAt: row.created_at,
-    }));
+export async function listApprovedPassports(userId) {
+const { rows } = await pool.query(
+SELECT id, passport_number, created_at FROM applications WHERE user_id = $1 AND kind = 'passport' AND status = 'approved' AND passport_number IS NOT NULL ORDER BY passport_number ASC,
+[userId],
+);
+return rows.map((row) => ({
+id: Number(row.id),
+passportNumber: Number(row.passport_number),
+createdAt: row.created_at,
+}));
 }
-
 function previewFromAnswers(raw) {
-  const answers = parseAnswers(raw);
-  const named = answers.find(
-    (answer) => answer && (answer.id === 'fullName' || answer.id === 'nickname') && answer.value,
-  );
-  if (named) return String(named.value).slice(0, 60);
-  const first = answers.find(
-    (answer) =>
-      answer &&
-      answer.type !== 'photo' &&
-      typeof answer.value === 'string' &&
-      answer.value.trim().length > 0,
-  );
-  return first ? String(first.value).slice(0, 60) : '';
+const answers = parseAnswers(raw);
+const named = answers.find(
+(answer) => answer && (answer.id === 'fullName' || answer.id === 'nickname') && answer.value,
+);
+if (named) return String(named.value).slice(0, 60);
+const first = answers.find(
+(answer) =>
+answer &&
+answer.type !== 'photo' &&
+typeof answer.value === 'string' &&
+answer.value.trim().length > 0,
+);
+return first ? String(first.value).slice(0, 60) : '';
 }
-
-export function listApplications({
+export async function listApplications({
   status = 'pending',
   query = '',
   limit = 50,
@@ -529,43 +420,53 @@ export function listApplications({
   const params = [];
 
   if (['pending', 'approved', 'rejected'].includes(status)) {
-    clauses.push('a.status = ?');
     params.push(status);
+    clauses.push(a.status = $${params.length});
   }
 
   if (['passport', 'medcard'].includes(kind)) {
-    clauses.push('a.kind = ?');
     params.push(kind);
+    clauses.push(a.kind = $${params.length});
   }
 
   const search = String(query || '').trim().slice(0, 100);
   if (search) {
-    const escaped = search.replace(/[\\%_]/g, (char) => `\\${char}`);
-    const like = `%${escaped}%`;
-    clauses.push(`(
-      u.first_name LIKE ? ESCAPE '\\'
-      OR u.last_name LIKE ? ESCAPE '\\'
-      OR u.username LIKE ? ESCAPE '\\'
-      OR CAST(a.id AS TEXT) = ?
-      OR a.answers LIKE ? ESCAPE '\\'
-    )`);
-    params.push(like, like, like, search, like);
+    const escaped = search.replace(/[\\%_]/g, (char) => \\${char});
+    const like = %${escaped}%;
+    params.push(like);
+    const pLike = params.length;
+    params.push(search);
+    const pExact = params.length;
+
+    clauses.push((
+      u.first_name ILIKE $${pLike} ESCAPE '\\'
+      OR u.last_name ILIKE $${pLike} ESCAPE '\\'
+      OR u.username ILIKE $${pLike} ESCAPE '\\'
+      OR CAST(a.id AS TEXT) = $${pExact}
+      OR a.answers ILIKE $${pLike} ESCAPE '\\'
+    ));
   }
 
-  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-  const rows = db.prepare(`
+  const where = clauses.length ? WHERE ${clauses.join(' AND ')} : '';
+  params.push(safeLimit);
+  const pLimit = params.length;
+  params.push(safeOffset);
+  const pOffset = params.length;
+
+  const { rows } = await pool.query(
     SELECT a.id, a.user_id, a.kind, a.status, a.passport_number, a.medcard_number,
-           a.answers, a.admin_comment,
-           a.created_at, a.reviewed_at, u.username, u.first_name, u.last_name
-    FROM applications a
-    JOIN users u ON u.telegram_id = a.user_id
-    ${where}
-    ORDER BY
-      CASE a.status WHEN 'pending' THEN 0 ELSE 1 END,
-      a.created_at DESC,
-      a.id DESC
-    LIMIT ? OFFSET ?
-  `).all(...params, safeLimit, safeOffset);
+            a.answers, a.admin_comment,
+            a.created_at, a.reviewed_at, u.username, u.first_name, u.last_name
+     FROM applications a
+     JOIN users u ON u.telegram_id = a.user_id
+     ${where}
+     ORDER BY
+       CASE a.status WHEN 'pending' THEN 0 ELSE 1 END,
+       a.created_at DESC,
+       a.id DESC
+     LIMIT $${pLimit} OFFSET $${pOffset},
+    params,
+  );
 
   return rows.map((row) => ({
     id: Number(row.id),
@@ -587,13 +488,15 @@ export function listApplications({
   }));
 }
 
-export function getAdminApplication(id) {
-  const row = db.prepare(`
+export async function getAdminApplication(id) {
+  const { rows } = await pool.query(
     SELECT a.*, u.username, u.first_name, u.last_name, u.created_at AS user_created_at
-    FROM applications a
-    JOIN users u ON u.telegram_id = a.user_id
-    WHERE a.id = ?
-  `).get(id);
+     FROM applications a
+     JOIN users u ON u.telegram_id = a.user_id
+     WHERE a.id = $1,
+    [id],
+  );
+  const row = rows[0];
   if (!row) return null;
   return {
     ...mapApplication(row),
@@ -607,12 +510,13 @@ export function getAdminApplication(id) {
   };
 }
 
-export function reviewApplication(id, adminId, status, comment) {
+export async function reviewApplication(id, adminId, status, comment) {
   if (!['approved', 'rejected'].includes(status)) {
     throw new Error('Недопустимый статус проверки.');
   }
 
-  const current = db.prepare('SELECT kind FROM applications WHERE id = ?').get(id);
+  const { rows } = await pool.query('SELECT kind FROM applications WHERE id = $1', [id]);
+  const current = rows[0];
   if (!current) return null;
 
   const timestamp = nowIso();
@@ -625,51 +529,50 @@ export function reviewApplication(id, adminId, status, comment) {
 
   const result =
     status === 'approved' && numberColumn
-      ? db
-          .prepare(`
-            UPDATE applications
-            SET status = ?, admin_comment = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?,
-                ${numberColumn} = (
-                  SELECT COALESCE(MAX(${numberColumn}), 0) + 1
-                  FROM applications WHERE kind = ?
-                )
-            WHERE id = ? AND status = 'pending'
-          `)
-          .run(status, comment || null, adminId, timestamp, timestamp, current.kind, id)
-      : db
-          .prepare(`
-            UPDATE applications
-            SET status = ?, admin_comment = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
-            WHERE id = ? AND status = 'pending'
-          `)
-          .run(status, comment || null, adminId, timestamp, timestamp, id);
+      ? await pool.query(
+          UPDATE applications
+           SET status = $1, admin_comment = $2, reviewed_by = $3, reviewed_at = $4, updated_at = $5,
+               ${numberColumn} = (
+                 SELECT COALESCE(MAX(${numberColumn}), 0) + 1
+                 FROM applications WHERE kind = $6
+               )
+           WHERE id = $7 AND status = 'pending',
+          [status, comment || null, adminId, timestamp, timestamp, current.kind, id],
+        )
+      : await pool.query(
+          UPDATE applications
+           SET status = $1, admin_comment = $2, reviewed_by = $3, reviewed_at = $4, updated_at = $5
+           WHERE id = $6 AND status = 'pending',
+          [status, comment || null, adminId, timestamp, timestamp, id],
+        );
 
-  if (result.changes === 0) return null;
+  if (result.rowCount === 0) return null;
   return getAdminApplication(id);
 }
 
-export function getStats() {
-  const statusRows = db
-    .prepare('SELECT status, COUNT(*) AS count FROM applications GROUP BY status')
-    .all();
+export async function getStats() {
+  const { rows: statusRows } = await pool.query(
+    'SELECT status, COUNT(*) AS count FROM applications GROUP BY status',
+  );
   const stats = { pending: 0, approved: 0, rejected: 0, total: 0, users: 0 };
   for (const row of statusRows) {
     if (row.status in stats) stats[row.status] = Number(row.count);
     stats.total += Number(row.count);
   }
-  const usersRow = db.prepare('SELECT COUNT(*) AS count FROM users').get();
-  stats.users = Number(usersRow.count);
+  const { rows: userRows } = await pool.query('SELECT COUNT(*) AS count FROM users');
+  stats.users = Number(userRows[0].count);
   return stats;
 }
 
-export function getLatestForAdmin() {
-  const row = db.prepare(`
+export async function getLatestForAdmin() {
+  const { rows } = await pool.query(
     SELECT a.*, u.username, u.first_name, u.last_name
     FROM applications a
     JOIN users u ON u.telegram_id = a.user_id
     ORDER BY a.created_at DESC, a.id DESC
     LIMIT 1
-  `).get();
+  );
+  const row = rows[0];
   if (!row) return null;
   return {
     ...mapApplication(row),
@@ -682,12 +585,13 @@ export function getLatestForAdmin() {
   };
 }
 
-export function closeDatabase() {
+export async function closeDatabase() {
   try {
-    db.close();
+    await pool.end();
   } catch {
-    /* база уже закрыта */
+    /* пул уже закрыт */
   }
 }
 
-export const databaseFile = dbPath;
+export const databaseFile = 'postgresql';
+      
