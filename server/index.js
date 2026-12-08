@@ -66,7 +66,7 @@ const UPLOAD_WINDOW_MS = 10 * 60 * 1000;
 
 function canUpload(userId) {
   const now = Date.now();
-  const attempts = (uploadWindow.get(userId) || []).filter(
+  const attempts = (uploadWindow.get(userId) || ]).filter(
     (timestamp) => now - timestamp < UPLOAD_WINDOW_MS,
   );
   if (attempts.length >= UPLOAD_LIMIT) {
@@ -125,7 +125,7 @@ app.use('/api', (req, res, next) => {
   const startedAt = Date.now();
   res.on('finish', () => {
     console.log(
-      `[api] ${req.method} ${req.originalUrl} → ${res.statusCode} (${Date.now() - startedAt} мс)`,
+      `api: ${req.method} ${req.originalUrl} → ${res.statusCode} (${Date.now() - startedAt} мс)`,
     );
   });
   next();
@@ -137,7 +137,7 @@ const SUBMISSION_WINDOW_MS = 10 * 60 * 1000;
 
 function canSubmit(userId) {
   const now = Date.now();
-  const attempts = (submissionWindow.get(userId) || []).filter(
+  const attempts = (submissionWindow.get(userId) || ]).filter(
     (timestamp) => now - timestamp < SUBMISSION_WINDOW_MS,
   );
   if (attempts.length >= SUBMISSION_LIMIT) {
@@ -186,7 +186,7 @@ async function adminEntries() {
     });
   }
 
-  return [...entries.values()].sort(
+  return ...entries.values()].sort(
     (left, right) => Number(right.root) - Number(left.root) || left.id - right.id,
   );
 }
@@ -196,10 +196,10 @@ async function adminEntries() {
 // видеть) /admin, /admins, /addadmin, /deladmin без перезапуска сервера.
 async function syncChatCommands(userId, isAdmin) {
   if (!bot) return;
-  const commands = isAdmin ? [...PUBLIC_COMMANDS, ...ADMIN_COMMANDS] : PUBLIC_COMMANDS;
+  const commands = isAdmin ? ...PUBLIC_COMMANDS, ...ADMIN_COMMANDS] : PUBLIC_COMMANDS;
   await bot.api
     .setMyCommands(commands, { scope: { type: 'chat', chat_id: userId } })
-    .catch((error) => console.warn(`[bot] Не удалось обновить команды ${userId}: ${error.message}`));
+    .catch((error) => console.warn[`bot] Не удалось обновить команды ${userId}: ${error.message}`));
 }
 
 const api = express.Router();
@@ -210,9 +210,9 @@ api.get('/bootstrap', async (req, res) => {
   const byKind = (kind) => applications.filter((item) => item.kind === kind);
   const countPending = (kind) => byKind(kind).filter((item) => item.status === 'pending').length;
 
-  const latestPassport = byKind('passport')[0] || null;
-  const latestMedcard = byKind('medcard')[0] || null;
-  const latestDriver = byKind('driver')[0] || null;
+  const latestPassport = byKind('passport')0] || null;
+  const latestMedcard = byKind('medcard')0] || null;
+  const latestDriver = byKind('driver')0] || null;
   const pending = {
     passport: countPending('passport'),
     medcard: countPending('medcard'),
@@ -274,7 +274,7 @@ api.get('/applications/:id', async (req, res) => {
 
   const requestedKind = String(req.body?.kind || 'passport');
   const kind = Object.hasOwn(forms, requestedKind) ? requestedKind : 'passport';
-  const form = forms[kind];
+  const form = formskind];
 
   const pending = await countPendingApplications(req.user.id, kind);
   if (pending >= form.maxPending) {
@@ -286,7 +286,7 @@ api.get('/applications/:id', async (req, res) => {
       faction: 'фракцию',
       phone: 'номер телефона',
     };
-    const label = labels[kind] || 'анкету';
+    const label = labelskind] || 'анкету';
     return res.status(409).json({
       error:
         form.maxPending === 1
@@ -301,8 +301,8 @@ api.get('/applications/:id', async (req, res) => {
   const passportsCache = new Map();
   const medcardsCache = new Map();
 
-  for (const field of form.fields || []) {
-    const val = rawAnswers[field.id];
+  for (const field of form.fields || ]) {
+    const val = rawAnswersfield.id];
     if (!val) continue;
     if (field.type === 'photo') {
       uploadsCache.set(String(val), await getUpload(String(val)));
@@ -342,7 +342,7 @@ api.get('/applications/:id', async (req, res) => {
 
   if (bot) {
     void notifyAdminsAboutApplication(bot, application, req.user).catch((error) => {
-      console.warn(`[bot] Ошибка уведомления админов: ${error.message}`);
+      console.warn[`bot] Ошибка уведомления админов: ${error.message}`);
     });
   }
 
@@ -420,9 +420,9 @@ api.delete('/admin/applications/:id', requireAdmin, async (req, res) => {
   if (!application) {
     return res.status(404).json({ error: 'Заявка не найдена.', code: 'NOT_FOUND' });
   }
-const checks = [];
+const checks = ];
   if (application.passportNumber) {
-    checks.push([
+    checks.push(
       'linked_passport',
       application.passportNumber,
       `паспорту №${application.passportNumber}`,
@@ -430,7 +430,7 @@ const checks = [];
     ]);
   }
   if (application.medcardNumber) {
-    checks.push([
+    checks.push(
       'linked_medcard',
       application.medcardNumber,
       `медкарте №${application.medcardNumber}`,
@@ -438,11 +438,11 @@ const checks = [];
     ]);
   }
 
-  for (const [column, value, label, code] of checks) {
+  for (const column, value, label, code] of checks) {
     const linked = await listLinkedApplications(column, value);
     if (linked.length === 0) continue;
     const items = linked
-      .map((item) => `${KIND_TITLES[item.kind] || 'Заявка'} №${item.id}`)
+      .map((item) => `${KIND_TITLESitem.kind] || 'Заявка'} №${item.id}`)
       .join(', ');
     return res.status(409).json({
       error: `К ${label} привязано: ${items}. Сначала удалите эти заявки.`,
@@ -450,7 +450,7 @@ const checks = [];
     });
   }
 
-  const photos = (application.answers || []).filter(
+  const photos = (application.answers || ]).filter(
     (answer) => answer.type === 'photo' && answer.value,
   );
 
@@ -512,7 +512,7 @@ api.post('/admin/applications/:id/review', requireAdmin, async (req, res) => {
 
   if (bot) {
     void notifyApplicantAboutReview(bot, application).catch((error) => {
-      console.warn(`[bot] Ошибка уведомления игрока: ${error.message}`);
+      console.warn[`bot] Ошибка уведомления игрока: ${error.message}`);
     });
   }
 
@@ -545,7 +545,7 @@ app.use('/api', api);
 app.use(
   express.static(PUBLIC_DIR, {
     index: 'index.html',
-    extensions: ['html'],
+    extensions: 'html'],
     setHeaders(res, filePath) {
       if (/\.(html|css|js)$/i.test(filePath)) {
         res.setHeader("Cache-Control", "no-cache");
@@ -570,16 +570,16 @@ app.use((error, req, res, next) => {
   if (error?.type === 'entity.parse.failed' || error instanceof SyntaxError) {
     return res.status(400).json({ error: 'Некорректный JSON в запросе.' });
   }
-  console.error('[server] Необработанная ошибка:', error?.stack || error);
+  console.error('server] Необработанная ошибка:', error?.stack || error);
   res.status(500).json({ error: 'Внутренняя ошибка сервера. Попробуйте позже.' });
 });
 
 const server = app.listen(env.port, async () => {
-  console.log(`[server] Приложение запущено: http://localhost:${env.port}`);
-  if (env.publicUrl) console.log(`[server] Публичный адрес: ${env.publicUrl}`);
-  console.log(`[server] База данных: ${databaseFile}`);
+  console.log[`server] Приложение запущено: http://localhost:${env.port}`);
+  if (env.publicUrl) console.log[`server] Публичный адрес: ${env.publicUrl}`);
+  console.log[`server] База данных: ${databaseFile}`);
   if (env.devMode) {
-    console.warn('[server] DEV_MODE включён — вход без Telegram доступен всем. Только для локальной проверки.');
+    console.warn('server] DEV_MODE включён — вход без Telegram доступен всем. Только для локальной проверки.');
   }
   if (!bot) return;
 
@@ -589,12 +589,13 @@ const server = app.listen(env.port, async () => {
     try {
       await bot.api.setWebhook(`${env.publicUrl}/telegram/webhook`, {
         secret_token: webhookSecret,
-        allowed_updates: ['message'],
+        allowed_updates: 'message'],
         drop_pending_updates: false,
       });
-      console.log("[bot] Webhook установлен.");
+      console.log("bot] Webhook установлен.");
     } catch (error) {
-      console.error(`[bot] Не удалось установить webhook: ${error.message}`);
+      console.error[
+        [`bot] Не удалось установить webhook: ${error.message}`);
     }
   } else {
     try {
@@ -604,21 +605,21 @@ const server = app.listen(env.port, async () => {
     }
     bot
       .start({
-        allowed_updates: ["message"],
-        onStart: (info) => console.log(`[bot] Polling запущен (@${info.username})`),
+        allowed_updates: "message"],
+        onStart: (info) => console.log[`bot] Polling запущен (@${info.username})`),
       })
-      .catch((error) => console.error(`[bot] Polling остановлен: ${error.message}`));
+      .catch((error) => console.error[`bot] Polling остановлен: ${error.message}`));
   }
 });
 server.on("error", (error) => {
-  console.error(`[server] Не удалось запустить сервер: ${error.message}`);
+  console.error[`server] Не удалось запустить сервер: ${error.message}`);
   process.exitCode = 1;
 });
 let shuttingDown = false;
 async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`[server] Остановка (${signal})…`);
+  console.log[`server] Остановка (${signal})…`);
 
   const forceTimer = setTimeout(() => process.exit(0), 8000);
   forceTimer.unref();
