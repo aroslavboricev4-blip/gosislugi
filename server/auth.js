@@ -21,7 +21,7 @@ export function validateInitData(initData, botToken) {
   params.delete('hash');
   const dataCheckString = [...params.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, value]) => `${key}=${value}`)
+    .map(([key, value]) => ${key}=${value})
     .join('\n');
 
   const secret = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
@@ -53,14 +53,14 @@ export function validateInitData(initData, botToken) {
   } catch {
     throw new Error('Не удалось разобрать данные пользователя.');
   }
-  if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
+  if (!user  !Number.isSafeInteger(user.id)  user.id <= 0) {
     throw new Error('Некорректный ID пользователя Telegram.');
   }
 
   return { user, authDate };
 }
 
-export function authMiddleware(req, res, next) {
+export async function authMiddleware(req, res, next) {
   const initData = req.get('x-telegram-init-data');
   let telegramUser = null;
   let viaTelegram = false;
@@ -71,7 +71,7 @@ export function authMiddleware(req, res, next) {
       telegramUser = validated.user;
       viaTelegram = true;
     } catch (error) {
-      console.warn(`[auth] Отклонён вход: ${error.message}`);
+      console.warn([auth] Отклонён вход: ${error.message});
       return res.status(401).json({
         error: 'Не удалось проверить данные Telegram. Перезапустите приложение.',
         code: 'AUTH_INVALID',
@@ -87,14 +87,19 @@ export function authMiddleware(req, res, next) {
     });
   }
 
-  const dbUser = touchUser(telegramUser);
-  req.user = {
-    ...dbUser,
-    isAdmin: env.adminIds.has(telegramUser.id) || isDbAdmin(telegramUser.id),
-    viaTelegram,
-    devMode: env.devMode && !viaTelegram,
-  };
-  next();
+  try {
+    const dbUser = await touchUser(telegramUser);
+    const dbAdmin = await isDbAdmin(telegramUser.id);
+    req.user = {
+      ...dbUser,
+      isAdmin: env.adminIds.has(telegramUser.id) || dbAdmin,
+      viaTelegram,
+      devMode: env.devMode && !viaTelegram,
+    };
+    next();
+  } catch (error) {
+    next(error);
+  }
 }
 
 export function requireAdmin(req, res, next) {
