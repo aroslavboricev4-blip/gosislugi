@@ -15,5 +15,8 @@
   "dependencies": {
     "express": "^5.1.0",
     "grammy": "^1.36.0"
+    "pg" : "^8.13.0"
   }
+  
+
 }
