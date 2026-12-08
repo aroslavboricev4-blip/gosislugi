@@ -66,7 +66,7 @@ const UPLOAD_WINDOW_MS = 10 * 60 * 1000;
 
 function canUpload(userId) {
   const now = Date.now();
-  const attempts = (uploadWindow.get(userId) || ]).filter(
+  const attempts = (uploadWindow.get(userId) || []).filter(
     (timestamp) => now - timestamp < UPLOAD_WINDOW_MS,
   );
   if (attempts.length >= UPLOAD_LIMIT) {
