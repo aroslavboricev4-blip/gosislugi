@@ -420,8 +420,7 @@ api.delete('/admin/applications/:id', requireAdmin, async (req, res) => {
   if (!application) {
     return res.status(404).json({ error: 'Заявка не найдена.', code: 'NOT_FOUND' });
   }
-
-  const checks = [];
+const checks = [];
   if (application.passportNumber) {
     checks.push([
       'linked_passport',
@@ -509,7 +508,9 @@ api.post('/admin/applications/:id/review', requireAdmin, async (req, res) => {
       error: 'Анкета уже проверена или не найдена. Обновите список.',
       code: 'ALREADY_REVIEWED',
     });
-  }if (bot) {
+  }
+
+  if (bot) {
     void notifyApplicantAboutReview(bot, application).catch((error) => {
       console.warn([bot] Ошибка уведомления игрока: ${error.message});
     });
@@ -566,3 +567,74 @@ app.use((error, req, res, next) => {
   if (error?.type === 'entity.too.large') {
     return res.status(413).json({ error: 'Файл слишком большой — уменьшите фото.' });
   }
+  if (error?.type === 'entity.parse.failed' || error instanceof SyntaxError) {
+    return res.status(400).json({ error: 'Некорректный JSON в запросе.' });
+  }
+  console.error('[server] Необработанная ошибка:', error?.stack || error);
+  res.status(500).json({ error: 'Внутренняя ошибка сервера. Попробуйте позже.' });
+});
+
+const server = app.listen(env.port, async () => {
+  console.log([server] Приложение запущено: http://localhost:${env.port});
+  if (env.publicUrl) console.log([server] Публичный адрес: ${env.publicUrl});
+  console.log([server] База данных: ${databaseFile});
+  if (env.devMode) {
+    console.warn('[server] DEV_MODE включён — вход без Telegram доступен всем. Только для локальной проверки.');
+  }
+  if (!bot) return;
+
+  await setupBot(bot);
+
+  if (useWebhook) {
+    try {
+      await bot.api.setWebhook(${env.publicUrl}/telegram/webhook, {
+        secret_token: webhookSecret,
+        allowed_updates: ['message'],
+        drop_pending_updates: false,
+      });
+      console.log("[bot] Webhook установлен.");
+    } catch (error) {
+      console.error(`[bot] Не удалось установить webhook: ${error.message}`);
+    }
+  } else {
+    try {
+      await bot.api.deleteWebhook({ drop_pending_updates: false });
+    } catch {
+      /* не критично */
+    }
+    bot
+      .start({
+        allowed_updates: ["message"],
+        onStart: (info) => console.log(`[bot] Polling запущен (@${info.username})`),
+      })
+      .catch((error) => console.error(`[bot] Polling остановлен: ${error.message}`));
+  }
+});
+server.on("error", (error) => {
+  console.error(`[server] Не удалось запустить сервер: ${error.message}`);
+  process.exitCode = 1;
+});
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] Остановка (${signal})…`);
+
+  const forceTimer = setTimeout(() => process.exit(0), 8000);
+  forceTimer.unref();
+
+  server.close();
+  if (bot) {
+    try {
+      await bot.stop();
+    } catch {
+      /* бот уже остановлен */
+    }
+  }
+  await closeDatabase();
+  process.exit(0);
+}
+
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  
