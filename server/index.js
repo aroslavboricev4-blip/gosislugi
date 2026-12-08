@@ -425,7 +425,7 @@ const checks = [];
     checks.push([
       'linked_passport',
       application.passportNumber,
-      паспорту №${application.passportNumber},
+      `паспорту №${application.passportNumber}`,
       'PASSPORT_IN_USE',
     ]);
   }
@@ -433,7 +433,7 @@ const checks = [];
     checks.push([
       'linked_medcard',
       application.medcardNumber,
-      медкарте №${application.medcardNumber},
+      `медкарте №${application.medcardNumber}`,
       'MEDCARD_IN_USE',
     ]);
   }
