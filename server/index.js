@@ -264,7 +264,7 @@ api.get('/applications/:id', async (req, res) => {
     return res.status(404).json({ error: 'Анкета не найдена.' });
   }
   res.json({ application });
-});api.post('/applications', async (req, res) => {
+  api.post('/applications', async (req, res) => {
   if (!canSubmit(req.user.id)) {
     return res.status(429).json({
       error: 'Слишком много попыток. Попробуйте ещё раз через несколько минут.',
@@ -290,8 +290,8 @@ api.get('/applications/:id', async (req, res) => {
     return res.status(409).json({
       error:
         form.maxPending === 1
-          ? У вас уже есть заявка на ${label} на рассмотрении. Дождитесь ответа администрации.
-          : У вас уже ${pending} заявок на ${label} на рассмотрении. Дождитесь ответа.,
+          ? `У вас уже есть заявка на ${label} на рассмотрении. Дождитесь ответа администрации.`
+          : `У вас уже ${pending} заявок на ${label} на рассмотрении. Дождитесь ответа.`,
       code: 'PENDING_EXISTS',
     });
   }
@@ -342,7 +342,7 @@ api.get('/applications/:id', async (req, res) => {
 
   if (bot) {
     void notifyAdminsAboutApplication(bot, application, req.user).catch((error) => {
-      console.warn([bot] Ошибка уведомления админов: ${error.message});
+      console.warn(`[bot] Ошибка уведомления админов: ${error.message}`);
     });
   }
 
